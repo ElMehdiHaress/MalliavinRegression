@@ -124,12 +124,12 @@ def brownian(n_brownians):
     
     n = len(Y) 
     sample_values = np.zeros((n, n_brownians))
-    step = 1 / n
+    step = 1 / (n - 1)
     
     for i in range(n - 1):
         sample_values[i + 1] = sample_values[i] + sqrt(step) * np.random.randn(n_brownians)
         
-    f = interpolate.interp1d(Y[np.newaxis:],sample_values,kind='linear',axis=0)
+    f = interpolate.interp1d(Y,sample_values,kind='linear',axis=0)
     return f
 
 
@@ -209,14 +209,14 @@ def h3_phi(x,t):
 
 
 # %%
-def gradient_free_descent(X_train, Y_train, f0, gamma, n_iter=1000, step=0.05):
+def gradient_free_descent(X_train, Y_train, f0, gamma, n_iter=1000, step=0.05, *, motions):
     n = len(X_train)
     F = np.zeros((n_iter,n))
     F[0, :] = f0(X_train)
     
     # Why n steps for n points?
     for i in tqdm(range(1, n_iter)):
-        brownian_motions = B[i]
+        brownian_motions = motions[i - 1]
         bs = np.array([brownian_motions(x) for x in X_train])
         for j in range(n): 
             F[i,j] = F[i-1,j] -\
@@ -224,7 +224,7 @@ def gradient_free_descent(X_train, Y_train, f0, gamma, n_iter=1000, step=0.05):
                                    brownian_motions(X_train[j]))
     return F
 
-def gradient_free_f(xs, F_train, f0, X_train, Y_train, gamma, step=0.05, scalar=False, verbose=True):
+def gradient_free_f(xs, F_train, f0, X_train, Y_train, gamma, step=0.05, scalar=False, verbose=True, *, motions):
     """
     Applying the learnt function to points outside the training sample
     """
@@ -240,7 +240,7 @@ def gradient_free_f(xs, F_train, f0, X_train, Y_train, gamma, step=0.05, scalar=
         rng = range(n_iter - 1)
         
     for j in rng: 
-        brownian_motions = B[j]
+        brownian_motions = motions[j]
         bs = np.array([brownian_motions(x_tr) for x_tr in X_train])
         loss_term = np.square(F_train[j,:][:,np.newaxis] + gamma*bs - Y_train[:,np.newaxis])[np.newaxis, :, :]
         res += -(step/gamma) * np.mean(loss_term * brownian_motions(xs)[:, np.newaxis, :], axis=(1, 2))
